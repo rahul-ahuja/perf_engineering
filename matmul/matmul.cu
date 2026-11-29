@@ -32,8 +32,9 @@ void matrixMultiplyCuda(const int rowsA, const int colsA, const int colsB,
     const size_t bytesA = rowsA * colsA * sizeof(float);
     const size_t bytesB = colsA * colsB * sizeof(float);
     const size_t bytesC = rowsA * colsB * sizeof(float);
+    const size_t totalBytes = bytesA + bytesB + bytesC;
 
-    dim3 threadsPerBlock(16, 16);
+    dim3 threadsPerBlock(32,32);
     dim3 numBlocks(1, 1);
 
     float* device_A = nullptr;
@@ -46,12 +47,12 @@ void matrixMultiplyCuda(const int rowsA, const int colsA, const int colsB,
 
     double startTime = CycleTimer::currentSeconds();
 
-    cudaMemcpy(device_A, host_A, bytesA, cudaMemcpyHostToDevice);
-    cudaMemcpy(device_B, host_B, bytesB, cudaMemcpyHostToDevice);
+    cudaMemcpy(device_A, host_A.data(), bytesA, cudaMemcpyHostToDevice);
+    cudaMemcpy(device_B, host_B.data(), bytesB, cudaMemcpyHostToDevice);
 
     double kernelStartTime = CycleTimer::currentSeconds();
 
-    matrixMultiply_kernel<<<numBlocks, threadsPerBlock>>>(device_A, device_B, device_C, rowsA, rowsB, rowsC);
+    matrixMultiply_kernel<<<numBlocks, threadsPerBlock>>>(device_A, device_B, device_C, rowsA, colsA, colsB);
 
     cudaDeviceSynchronize();
     double kernelEndTime = CycleTimer::currentSeconds();
@@ -66,7 +67,7 @@ void matrixMultiplyCuda(const int rowsA, const int colsA, const int colsB,
         return;
     }
 
-    cudaMemcpy(host_C, device_C, bytes_C, cudaMemcpyDeviceToHost);
+    cudaMemcpy(host_C.data(), device_C, bytesC, cudaMemcpyDeviceToHost);
 
     double endTime = CycleTimer::currentSeconds();
     
