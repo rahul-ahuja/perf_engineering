@@ -1,8 +1,9 @@
 #include <stdio.h>
 #include <cuda.h>
 #include <cuda_runtime.h>
-#include <CycleTimer.h>
 #include <vector>
+
+#include "CycleTimer.h"
 
 //return GB/sec
 float GBPerSec(int bytes, float sec) {
