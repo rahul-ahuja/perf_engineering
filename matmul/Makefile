@@ -29,7 +29,7 @@ NVCC=nvcc
 NVCCFLAGS=-O3 -m64
 
 
-OBJS=$(OBJDIR)/main.o  $(OBJDIR)/saxpy.o
+OBJS=$(OBJDIR)/main.o  $(OBJDIR)/matmul.o
 
 
 .PHONY: dirs clean
