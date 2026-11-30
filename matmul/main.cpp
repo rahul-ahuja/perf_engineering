@@ -5,7 +5,7 @@
 #include <vector>
 
 void matrixMultiplyCuda(const int rowsA, const int colsA, const int colsB, 
-                    std::vector<float> host_A, std::vector<float> host_B, std::vector<float> host_C);
+                    float* host_A, float* host_B, float* host_C);
 void printCudaInfo();
 
 int main() {
@@ -19,6 +19,7 @@ int main() {
 
     printf("Running 3 timing tests:\n");
     for (int i=0; i<3; i++) {
-      matrixMultiplyCuda(rowsA, colsA, colsB, host_A, host_B, host_C);
+      matrixMultiplyCuda(rowsA, colsA, colsB, 
+                         host_A.data(), host_B.data(), host_C.data());
     }
 }

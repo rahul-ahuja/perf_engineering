@@ -2,6 +2,7 @@
 #include <cuda.h>
 #include <cuda_runtime.h>
 #include <vector>
+#include <cmath>
 
 #include "CycleTimer.h"
 
@@ -27,7 +28,7 @@ __global__ void matrixMultiply_kernel(const float* A, const float* B, float* C,
 
 //regular C function
 void matrixMultiplyCuda(const int rowsA, const int colsA, const int colsB, 
-                    std::vector<float> host_A, std::vector<float> host_B, std::vector<float> host_C) {
+                    float* host_A, float* host_B, float* host_C) {
 
     const size_t bytesA = rowsA * colsA * sizeof(float);
     const size_t bytesB = colsA * colsB * sizeof(float);
@@ -35,7 +36,8 @@ void matrixMultiplyCuda(const int rowsA, const int colsA, const int colsB,
     const size_t totalBytes = bytesA + bytesB + bytesC;
 
     dim3 threadsPerBlock(32,32);
-    dim3 numBlocks(1, 1);
+    dim3 numBlocks((colsB + threadsPerBlock.x - 1) / threadsPerBlock.x, 
+                   (rowsA + threadsPerBlock.y - 1) / threadsPerBlock.y);
 
     float* device_A = nullptr;
     float* device_B = nullptr;
@@ -45,7 +47,7 @@ void matrixMultiplyCuda(const int rowsA, const int colsA, const int colsB,
     cudaMalloc(&device_B, bytesB);
     cudaMalloc(&device_C, bytesC);
 
-    double startTime = CycleTimer::currentSeconds();
+    //double startTime = CycleTimer::currentSeconds();
 
     cudaMemcpy(device_A, host_A.data(), bytesA, cudaMemcpyHostToDevice);
     cudaMemcpy(device_B, host_B.data(), bytesB, cudaMemcpyHostToDevice);
@@ -69,7 +71,7 @@ void matrixMultiplyCuda(const int rowsA, const int colsA, const int colsB,
 
     cudaMemcpy(host_C.data(), device_C, bytesC, cudaMemcpyDeviceToHost);
 
-    double endTime = CycleTimer::currentSeconds();
+    //double endTime = CycleTimer::currentSeconds();
     
     cudaError_t errCode = cudaPeekAtLastError();
     if (errCode != cudaSuccess) {
@@ -77,8 +79,10 @@ void matrixMultiplyCuda(const int rowsA, const int colsA, const int colsB,
 		errCode, cudaGetErrorString(errCode));
     }
 
-    double overallDuration = endTime - startTime;
-    printf("Effective BW by CUDA saxpy: %.3f ms\t\t[%.3f GB/s]\n", 1000.f * overallDuration, GBPerSec(totalBytes, overallDuration));
+    const int flops = 2 * rowsA * colsA * colsB;
+    double gflops = flops / (KernelDuration * std::pow(10, 9));
+    //double overallDuration = endTime - startTime;
+    //printf("Effective BW by CUDA matmul: %.3f ms\t\t[%.3f GB/s]\n", 1000.f * overallDuration, GBPerSec(totalBytes, overallDuration));
 
     cudaFree(device_A);
     cudaFree(device_B);
