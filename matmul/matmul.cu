@@ -1,56 +1,66 @@
+
 #include <stdio.h>
+#include <stdlib.h>
 #include <cuda.h>
 #include <cuda_runtime.h>
 #include <vector>
 #include <cmath>
-#include <iostream>
 
 #include "CycleTimer.h"
 
-#define CUDA_CHECK(call)                                                     \
-do {                                                                         \
-    cudaError_t err = (call);                                                \
-    if (err != cudaSuccess) {                                                \
-        std::cerr << "CUDA Error: " << cudaGetErrorString(err)               \
-                  << " at " << __FILE__ << ":" << __LINE__ << std::endl;     \
-        exit(EXIT_FAILURE);                                                  \
-    }                                                                        \
+
+// Check CUDA function calls for errors
+#define CUDA_CHECK(call) do { \
+    cudaError_t err = (call); \
+    if (err != cudaSuccess) { \
+        fprintf(stderr, "CUDA error at %s:%d: %s\n", \
+                __FILE__, __LINE__, cudaGetErrorString(err)); \
+        exit(EXIT_FAILURE); \
+    } \
 } while (0)
 
-//return GB/sec
-float GBPerSec(int bytes, float sec) {
-    return static_cast<float>(bytes) / (1024. * 1024. * 1024.) / sec;
-}
 
-//CUDA Kernel to run on GPU marked as __global__ function
-__global__ void matrixMultiply_kernel(const float* A, const float* B, float* C,
-                                int rowsA, int colsA, int colsB) {
+// Matrix multiplication kernel
+__global__ void matrixMultiply_kernel(
+    const float* A,
+    const float* B,
+    float* C,
+    int rowsA,
+    int colsA,
+    int colsB
+) {
     int row = blockIdx.y * blockDim.y + threadIdx.y;
     int col = blockIdx.x * blockDim.x + threadIdx.x;
 
     if (row < rowsA && col < colsB) {
+
         float sum = 0.0f;
+
         for (int k = 0; k < colsA; k++) {
             sum += A[row * colsA + k] * B[k * colsB + col];
         }
+
         C[row * colsB + col] = sum;
     }
 }
 
-// regular C function
-void matrixMultiplyCuda(const int rowsA, const int colsA, const int colsB, 
-                    float* host_A, float* host_B, float* host_C) {
 
+// Host function that performs matrix multiplication on the GPU
+void matrixMultiplyCuda(
+    const int rowsA,
+    const int colsA,
+    const int colsB,
+    const float* host_A,
+    const float* host_B,
+    float* host_C
+) {
+
+    // Calculate memory requirements
     const size_t bytesA = rowsA * colsA * sizeof(float);
     const size_t bytesB = colsA * colsB * sizeof(float);
     const size_t bytesC = rowsA * colsB * sizeof(float);
 
-    const int flops = 2 * rowsA * colsA * colsB;
-
-    dim3 threadsPerBlock(32,32);
-    dim3 numBlocks((colsB + threadsPerBlock.x - 1) / threadsPerBlock.x, 
-                   (rowsA + threadsPerBlock.y - 1) / threadsPerBlock.y);
-
+    // Allocate memory on the GPU
     float* device_A = nullptr;
     float* device_B = nullptr;
     float* device_C = nullptr;
@@ -59,61 +69,106 @@ void matrixMultiplyCuda(const int rowsA, const int colsA, const int colsB,
     CUDA_CHECK(cudaMalloc(&device_B, bytesB));
     CUDA_CHECK(cudaMalloc(&device_C, bytesC));
 
-    CUDA_CHECK(cudaMemcpy(device_A, host_A, bytesA, cudaMemcpyHostToDevice));
-    CUDA_CHECK(cudaMemcpy(device_B, host_B, bytesB, cudaMemcpyHostToDevice));
+    // Copy input matrices from host to device
+    CUDA_CHECK(cudaMemcpy(
+        device_A, host_A, bytesA, cudaMemcpyHostToDevice
+    ));
 
-    for (int i = 0; i < 3; i++) {
+    CUDA_CHECK(cudaMemcpy(
+        device_B, host_B, bytesB, cudaMemcpyHostToDevice
+    ));
 
-        double kernelStartTime = CycleTimer::currentSeconds();
+    // Configure threads and blocks
+    dim3 threadsPerBlock(32, 32);
 
-        matrixMultiply_kernel<<<numBlocks, threadsPerBlock>>>(device_A, device_B, device_C, rowsA, colsA, colsB);
+    dim3 numBlocks(
+        (colsB + threadsPerBlock.x - 1) / threadsPerBlock.x,
+        (rowsA + threadsPerBlock.y - 1) / threadsPerBlock.y
+    );
 
-        CUDA_CHECK(cudaDeviceSynchronize());
-        
-        CUDA_CHECK(cudaGetLastError());
+    // Measure kernel execution time
+    double kernelStartTime = CycleTimer::currentSeconds();
 
-        CUDA_CHECK(cudaMemcpy(host_C, device_C, bytesC, cudaMemcpyDeviceToHost));
-        
-        CUDA_CHECK(cudaPeekAtLastError());
+    matrixMultiply_kernel<<<numBlocks, threadsPerBlock>>>(
+        device_A,
+        device_B,
+        device_C,
+        rowsA,
+        colsA,
+        colsB
+    );
 
-        double kernelEndTime = CycleTimer::currentSeconds();
-        double KernelDuration = kernelEndTime - kernelStartTime;
-        double gflops = flops / (KernelDuration * std::pow(10, 9));
-        printf("Performance: %.3f GFLOPS\n", gflops);
+    // Check for kernel launch errors
+    CUDA_CHECK(cudaGetLastError());
+
+    // Wait for the GPU to finish and check execution errors
+    CUDA_CHECK(cudaDeviceSynchronize());
+
+    double kernelEndTime = CycleTimer::currentSeconds();
+
+    double kernelDuration = kernelEndTime - kernelStartTime;
+
+    if (kernelDuration <= 0.0) {
+        fprintf(stderr, "Invalid kernel duration: %.12f seconds\n",
+                kernelDuration);
+        exit(EXIT_FAILURE);
     }
 
+    // Calculate GFLOPS
+    double flops = 2.0 * rowsA * colsA * colsB;
+    double gflops = flops / (kernelDuration * 1e9);
+
+    printf("Kernel Duration: %.6f ms\n", kernelDuration * 1000.0);
+    printf("Performance: %.3f GFLOPS\n", gflops);
+
+    // Copy result matrix from device to host
+    CUDA_CHECK(cudaMemcpy(
+        host_C, device_C, bytesC, cudaMemcpyDeviceToHost
+    ));
+
+    // Free GPU memory
     CUDA_CHECK(cudaFree(device_A));
     CUDA_CHECK(cudaFree(device_B));
     CUDA_CHECK(cudaFree(device_C));
 }
 
-void printCudaInfo() {
-    // print out stats about the GPU in the machine.
-        int deviceCount = 0;
-    cudaError_t err = cudaGetDeviceCount(&deviceCount);
 
-    printf("Compute Capability to decide if device has sufficient resources\n");
+// Print CUDA device information
+void printCudaInfo() {
+
+    int deviceCount = 0;
+
+    CUDA_CHECK(cudaGetDeviceCount(&deviceCount));
+
     printf("Found %d CUDA devices\n", deviceCount);
 
-    for (int i=0; i<deviceCount; i++) {
-        cudaDeviceProp deviceProps; //C struct with cuda field props
-        cudaGetDeviceProperties(&deviceProps, i);
-        printf("Device name %d: %s\n", i, deviceProps.name);
-        printf("Maximal number of threads in a block: %d\n", deviceProps.maxThreadsPerBlock);
-        printf("Maximal number of threads along x dimension of block: %d\n", deviceProps.maxThreadsDim[0]);
+    for (int i = 0; i < deviceCount; i++) {
 
-        printf("Maximum number of blocks at x dimension of grid: %d\n", deviceProps.maxGridSize[0]);
+        cudaDeviceProp deviceProps;
 
-        printf("Maximum number of registers in each SM: %d\n", deviceProps.regsPerBlock);
+        CUDA_CHECK(cudaGetDeviceProperties(&deviceProps, i));
 
-        printf("Total number of SMs in device: %d\n", deviceProps.multiProcessorCount);
-        //printf("Clock frequency of the device: %d\n", deviceProps.clockRate);
+        printf("\nDevice %d: %s\n", i, deviceProps.name);
 
-        printf("Warp size: %i\n", deviceProps.warpSize);
-        //printf("Maximum GPU cluster size: %i\n", deviceProps.cudaOccupancyMaxPotentialClus￾terSize());
-    
-        printf("   Global mem: %.0f MB\n",
-               static_cast<float>(deviceProps.totalGlobalMem) / (1024 * 1024));
-        printf("   CUDA Cap:   %d.%d\n", deviceProps.major, deviceProps.minor);
+        printf("Compute capability: %d.%d\n",
+               deviceProps.major, deviceProps.minor);
+
+        printf("Number of SMs: %d\n",
+               deviceProps.multiProcessorCount);
+
+        printf("Warp size: %d\n",
+               deviceProps.warpSize);
+
+        printf("Maximum threads per block: %d\n",
+               deviceProps.maxThreadsPerBlock);
+
+        printf("Maximum threads per SM: %d\n",
+               deviceProps.maxThreadsPerMultiProcessor);
+
+        printf("Registers per SM: %d\n",
+               deviceProps.regsPerMultiprocessor);
+
+        printf("Global memory: %.2f MB\n",
+               deviceProps.totalGlobalMem / (1024.0 * 1024.0));
     }
 }
