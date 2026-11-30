@@ -6,7 +6,7 @@
 #include <cmath>
 
 void matrixMultiplyCuda(const int rowsA, const int colsA, const int colsB, 
-                    float* host_A, float* host_B, float* host_C);
+                    const float* host_A, const float* host_B, float* host_C);
 void printCudaInfo();
 
 int main() {
