@@ -6,6 +6,16 @@
 
 #include "CycleTimer.h"
 
+#define CUDA_CHECK(call)                                                     \
+do {                                                                         \
+    cudaError_t err = (call);                                                \
+    if (err != cudaSuccess) {                                                \
+        std::cerr << "CUDA Error: " << cudaGetErrorString(err)               \
+                  << " at " << __FILE__ << ":" << __LINE__ << std::endl;     \
+        exit(EXIT_FAILURE);                                                  \
+    }                                                                        \
+} while (0)
+
 //return GB/sec
 float GBPerSec(int bytes, float sec) {
     return static_cast<float>(bytes) / (1024. * 1024. * 1024.) / sec;
@@ -26,7 +36,7 @@ __global__ void matrixMultiply_kernel(const float* A, const float* B, float* C,
     }
 }
 
-//regular C function
+// regular C function
 void matrixMultiplyCuda(const int rowsA, const int colsA, const int colsB, 
                     float* host_A, float* host_B, float* host_C) {
 
@@ -43,25 +53,23 @@ void matrixMultiplyCuda(const int rowsA, const int colsA, const int colsB,
     float* device_B = nullptr;
     float* device_C = nullptr;
 
-    cudaMalloc(&device_A, bytesA);
-    cudaMalloc(&device_B, bytesB);
-    cudaMalloc(&device_C, bytesC);
+    CUDA_CHECK(cudaMalloc(&device_A, bytesA));
+    CUDA_CHECK(cudaMalloc(&device_B, bytesB));
+    CUDA_CHECK(cudaMalloc(&device_C, bytesC));
 
-    //double startTime = CycleTimer::currentSeconds();
-
-    cudaMemcpy(device_A, host_A.data(), bytesA, cudaMemcpyHostToDevice);
-    cudaMemcpy(device_B, host_B.data(), bytesB, cudaMemcpyHostToDevice);
+    CUDA_CHECK(cudaMemcpy(device_A, host_A, bytesA, cudaMemcpyHostToDevice));
+    CUDA_CHECK(cudaMemcpy(device_B, host_B, bytesB, cudaMemcpyHostToDevice));
 
     double kernelStartTime = CycleTimer::currentSeconds();
 
     matrixMultiply_kernel<<<numBlocks, threadsPerBlock>>>(device_A, device_B, device_C, rowsA, colsA, colsB);
 
-    cudaDeviceSynchronize();
+    CUDA_CHECK(cudaDeviceSynchronize());
     double kernelEndTime = CycleTimer::currentSeconds();
     double KernelDuration = kernelEndTime - kernelStartTime;
     printf("Kernel Duration: %.3f ms\t\n", 1000.f * KernelDuration);
 
-    cudaError_t err = cudaGetLastError();
+    cudaError_t err = CUDA_CHECK(cudaGetLastError());
     printf("Launch status: %s\n", cudaGetErrorString(err));
 
     if (err != cudaSuccess) {
@@ -69,11 +77,9 @@ void matrixMultiplyCuda(const int rowsA, const int colsA, const int colsB,
         return;
     }
 
-    cudaMemcpy(host_C.data(), device_C, bytesC, cudaMemcpyDeviceToHost);
-
-    //double endTime = CycleTimer::currentSeconds();
+    CUDA_CHECK(cudaMemcpy(host_C, device_C, bytesC, cudaMemcpyDeviceToHost));
     
-    cudaError_t errCode = cudaPeekAtLastError();
+    cudaError_t errCode = CUDA_CHECK(cudaPeekAtLastError());
     if (errCode != cudaSuccess) {
         fprintf(stderr, "WARNING: A CUDA error occured: code=%d, %s\n",
 		errCode, cudaGetErrorString(errCode));
@@ -81,12 +87,11 @@ void matrixMultiplyCuda(const int rowsA, const int colsA, const int colsB,
 
     const int flops = 2 * rowsA * colsA * colsB;
     double gflops = flops / (KernelDuration * std::pow(10, 9));
-    //double overallDuration = endTime - startTime;
-    //printf("Effective BW by CUDA matmul: %.3f ms\t\t[%.3f GB/s]\n", 1000.f * overallDuration, GBPerSec(totalBytes, overallDuration));
+    printf("Performance: %.3f GFLOPS\n", gflops);
 
-    cudaFree(device_A);
-    cudaFree(device_B);
-    cudaFree(device_C);
+    CUDA_CHECK(cudaFree(device_A));
+    CUDA_CHECK(cudaFree(device_B));
+    CUDA_CHECK(cudaFree(device_C));
 }
 
 void printCudaInfo() {

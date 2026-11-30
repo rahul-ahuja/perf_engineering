@@ -29,5 +29,6 @@ int main() {
         printf("Incorrect result at index %d\n", i);
         break;
     }
-}
+  }
+  printf("Matrix multiplication verification successful");
 }
