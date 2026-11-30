@@ -3,6 +3,7 @@
 #include <cuda_runtime.h>
 #include <vector>
 #include <cmath>
+#include <iostream>
 
 #include "CycleTimer.h"
 
@@ -43,8 +44,9 @@ void matrixMultiplyCuda(const int rowsA, const int colsA, const int colsB,
     const size_t bytesA = rowsA * colsA * sizeof(float);
     const size_t bytesB = colsA * colsB * sizeof(float);
     const size_t bytesC = rowsA * colsB * sizeof(float);
-    const size_t totalBytes = bytesA + bytesB + bytesC;
 
+    const int flops = 2 * rowsA * colsA * colsB;
+    
     dim3 threadsPerBlock(32,32);
     dim3 numBlocks((colsB + threadsPerBlock.x - 1) / threadsPerBlock.x, 
                    (rowsA + threadsPerBlock.y - 1) / threadsPerBlock.y);
@@ -60,34 +62,27 @@ void matrixMultiplyCuda(const int rowsA, const int colsA, const int colsB,
     CUDA_CHECK(cudaMemcpy(device_A, host_A, bytesA, cudaMemcpyHostToDevice));
     CUDA_CHECK(cudaMemcpy(device_B, host_B, bytesB, cudaMemcpyHostToDevice));
 
-    double kernelStartTime = CycleTimer::currentSeconds();
+    for (int i = 0; i < 3; i++) {
 
-    matrixMultiply_kernel<<<numBlocks, threadsPerBlock>>>(device_A, device_B, device_C, rowsA, colsA, colsB);
+        double kernelStartTime = CycleTimer::currentSeconds();
 
-    CUDA_CHECK(cudaDeviceSynchronize());
-    double kernelEndTime = CycleTimer::currentSeconds();
-    double KernelDuration = kernelEndTime - kernelStartTime;
-    printf("Kernel Duration: %.3f ms\t\n", 1000.f * KernelDuration);
+        matrixMultiply_kernel<<<numBlocks, threadsPerBlock>>>(device_A, device_B, device_C, rowsA, colsA, colsB);
 
-    cudaError_t err = CUDA_CHECK(cudaGetLastError());
-    printf("Launch status: %s\n", cudaGetErrorString(err));
+        CUDA_CHECK(cudaDeviceSynchronize());
+        printf("Kernel Duration: %.3f ms\t\n", 1000.f * KernelDuration);
 
-    if (err != cudaSuccess) {
-        printf("Kernel launch failed: %s\n", cudaGetErrorString(err));
-        return;
+        CUDA_CHECK(cudaGetLastError());
+
+        CUDA_CHECK(cudaMemcpy(host_C, device_C, bytesC, cudaMemcpyDeviceToHost));
+        
+        CUDA_CHECK(cudaPeekAtLastError());
+
+        double kernelEndTime = CycleTimer::currentSeconds();
+        double KernelDuration = kernelEndTime - kernelStartTime;
+
+        double gflops = flops / (KernelDuration * std::pow(10, 9));
+        printf("Performance: %.3f GFLOPS\n", gflops);
     }
-
-    CUDA_CHECK(cudaMemcpy(host_C, device_C, bytesC, cudaMemcpyDeviceToHost));
-    
-    cudaError_t errCode = CUDA_CHECK(cudaPeekAtLastError());
-    if (errCode != cudaSuccess) {
-        fprintf(stderr, "WARNING: A CUDA error occured: code=%d, %s\n",
-		errCode, cudaGetErrorString(errCode));
-    }
-
-    const int flops = 2 * rowsA * colsA * colsB;
-    double gflops = flops / (KernelDuration * std::pow(10, 9));
-    printf("Performance: %.3f GFLOPS\n", gflops);
 
     CUDA_CHECK(cudaFree(device_A));
     CUDA_CHECK(cudaFree(device_B));
