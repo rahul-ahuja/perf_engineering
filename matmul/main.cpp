@@ -3,6 +3,7 @@
 #include <getopt.h>
 #include <string>
 #include <vector>
+#include <cmath>
 
 void matrixMultiplyCuda(const int rowsA, const int colsA, const int colsB, 
                     float* host_A, float* host_B, float* host_C);
@@ -22,4 +23,11 @@ int main() {
       matrixMultiplyCuda(rowsA, colsA, colsB, 
                          host_A.data(), host_B.data(), host_C.data());
     }
+
+    for (int i = 0; i < rowsA * colsB; i++) {
+    if (fabs(host_C[i] - 50.0f) > 1e-5f) {
+        printf("Incorrect result at index %d\n", i);
+        break;
+    }
+}
 }
