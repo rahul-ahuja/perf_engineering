@@ -46,7 +46,7 @@ void matrixMultiplyCuda(const int rowsA, const int colsA, const int colsB,
     const size_t bytesC = rowsA * colsB * sizeof(float);
 
     const int flops = 2 * rowsA * colsA * colsB;
-    
+
     dim3 threadsPerBlock(32,32);
     dim3 numBlocks((colsB + threadsPerBlock.x - 1) / threadsPerBlock.x, 
                    (rowsA + threadsPerBlock.y - 1) / threadsPerBlock.y);
@@ -69,8 +69,7 @@ void matrixMultiplyCuda(const int rowsA, const int colsA, const int colsB,
         matrixMultiply_kernel<<<numBlocks, threadsPerBlock>>>(device_A, device_B, device_C, rowsA, colsA, colsB);
 
         CUDA_CHECK(cudaDeviceSynchronize());
-        printf("Kernel Duration: %.3f ms\t\n", 1000.f * KernelDuration);
-
+        
         CUDA_CHECK(cudaGetLastError());
 
         CUDA_CHECK(cudaMemcpy(host_C, device_C, bytesC, cudaMemcpyDeviceToHost));
@@ -79,7 +78,6 @@ void matrixMultiplyCuda(const int rowsA, const int colsA, const int colsB,
 
         double kernelEndTime = CycleTimer::currentSeconds();
         double KernelDuration = kernelEndTime - kernelStartTime;
-
         double gflops = flops / (KernelDuration * std::pow(10, 9));
         printf("Performance: %.3f GFLOPS\n", gflops);
     }
