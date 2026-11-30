@@ -10,7 +10,8 @@ void matrixMultiplyCuda(const int rowsA, const int colsA, const int colsB,
 void printCudaInfo();
 
 int main() {
-    const int rowsA = 1024, colsA = 1024, colsB = 1024;
+    int matrixSize = 1024;
+    const int rowsA = matrixSize, colsA = matrixSize, colsB = matrixSize;
 
     std::vector<float> host_A(rowsA * colsA, 1.0f);
     std::vector<float> host_B(colsA * colsB, 1.0f);
@@ -21,11 +22,24 @@ int main() {
     matrixMultiplyCuda(rowsA, colsA, colsB, 
                          host_A.data(), host_B.data(), host_C.data());
 
+    bool success = true;
+
     for (int i = 0; i < rowsA * colsB; i++) {
-    if (fabs(host_C[i] - 50.0f) > 1e-5f) {
-        printf("Incorrect result at index %d\n", i);
-        break;
+        if (fabs(host_C[i] - matrixSize) > 1e-5f) {
+            printf("Incorrect result at index %d: got %f, expected %d\n",
+                  i, host_C[i], matrixSize);
+
+            success = false;
+            break;
+        }
     }
-  }
-  printf("Matrix multiplication verification successful");
+
+    if (success) {
+        printf("Matrix multiplication verification successful\n");
+    } else {
+        printf("Matrix multiplication verification FAILED\n");
+        return 1;
+    }
+
+    return 0;
 }
