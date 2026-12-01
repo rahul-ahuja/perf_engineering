@@ -41,7 +41,8 @@ __global__ void matrixMultiply_kernel(const float* A, const float* B, float* C,
 
 // Host function that performs matrix multiplication on the GPU
 void matrixMultiplyCuda(const int rowsA, const int colsA, const int colsB,
-                        const float* host_A, const float* host_B, float* host_C) {
+                        const float* host_A, const float* host_B, float* host_C,
+                        int NumThreads) {
 
     // Calculate memory requirements
     const size_t bytesA = rowsA * colsA * sizeof(float);
@@ -63,7 +64,7 @@ void matrixMultiplyCuda(const int rowsA, const int colsA, const int colsB,
     CUDA_CHECK(cudaMemcpy(device_B, host_B, bytesB, cudaMemcpyHostToDevice));
 
     // Configure threads and blocks
-    dim3 threadsPerBlock(32, 32);
+    dim3 threadsPerBlock(NumThreads, NumThreads);
 
     dim3 numBlocks((colsB + threadsPerBlock.x - 1) / threadsPerBlock.x,
         (rowsA + threadsPerBlock.y - 1) / threadsPerBlock.y);

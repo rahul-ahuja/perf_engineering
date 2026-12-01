@@ -4,14 +4,45 @@
 #include <string>
 #include <vector>
 #include <cmath>
+#include <getopt.h>
 
 void matrixMultiplyCuda(const int rowsA, const int colsA, const int colsB, 
-                    const float* host_A, const float* host_B, float* host_C);
+                    const float* host_A, const float* host_B, float* host_C,
+                    int NumThreads);
 void printCudaInfo();
 
-int main() {
+void usage(const char* progname) {
+    printf("Usage: %s [options]\n", progname);
+    printf("Program Options:\n");
+    printf("    -n  --BlockSize <INT> Number of Threads Per Block\n");
+    printf("    -?  --help            This message\n");
+}
+
+
+int main(int argc, char** argv) {
     int matrixSize = 1024;
+    int NumThreads = 32;
     const int rowsA = matrixSize, colsA = matrixSize, colsB = matrixSize;
+
+    // parse command line options
+    int opt;
+    static struct option long_options[] = {
+        {"blocksize", 1, 0, 'n'},
+        {"help", 0, 0, '?'},
+        {0, 0, 0, 0}
+    };
+
+    while ((opt = getopt_long(argc, argv, "?n:", long_options, NULL)) != EOF) {
+        switch(opt) {
+            case 'n':
+                NumThreads = atoi(optarg);
+                break;
+            case '?':
+            default:
+                usage(argv[0]);
+                return 1;
+        }
+    }
 
     std::vector<float> host_A(rowsA * colsA, 1.0f);
     std::vector<float> host_B(colsA * colsB, 1.0f);
@@ -20,7 +51,8 @@ int main() {
     printCudaInfo();
 
     matrixMultiplyCuda(rowsA, colsA, colsB, 
-                         host_A.data(), host_B.data(), host_C.data());
+                        host_A.data(), host_B.data(), host_C.data(), 
+                        NumThreads);
 
     bool success = true;
 
