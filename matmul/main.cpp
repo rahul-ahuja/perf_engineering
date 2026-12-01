@@ -35,7 +35,7 @@ int main(int argc, char** argv) {
         {0, 0, 0, 0}
     };
 
-    while ((opt = getopt_long(argc, argv, "?n:", long_options, NULL)) != EOF) {
+    while ((opt = getopt_long(argc, argv, "?x:y:", long_options, NULL)) != EOF) {
         switch(opt) {
             case 'x':
                 NumThreads_x = atoi(optarg);
