@@ -4,38 +4,44 @@
 #include <string>
 #include <vector>
 #include <cmath>
-#include <getopt.h>
+
 
 void matrixMultiplyCuda(const int rowsA, const int colsA, const int colsB, 
                     const float* host_A, const float* host_B, float* host_C,
-                    int NumThreads);
+                    int NumThreads_x, int NumThreads_y);
 void printCudaInfo();
 
 void usage(const char* progname) {
     printf("Usage: %s [options]\n", progname);
     printf("Program Options:\n");
-    printf("    -n  --BlockSize <INT> Number of Threads Per Block\n");
+    printf("    -x  --BlockSize_x <INT> Number of Threads Per Block in x\n");
+    printf("    -y  --BlockSize_y <INT> Number of Threads Per Block in y\n");
     printf("    -?  --help            This message\n");
 }
 
 
 int main(int argc, char** argv) {
     int matrixSize = 1024;
-    int NumThreads = 32;
+    int NumThreads_x = 32;
+    int NumThreads_y = 32;
     const int rowsA = matrixSize, colsA = matrixSize, colsB = matrixSize;
 
     // parse command line options
     int opt;
     static struct option long_options[] = {
-        {"blocksize", 1, 0, 'n'},
+        {"blocksize_x", 1, 0, 'x'},
+        {"blocksize_y", 1, 0, 'y'},
         {"help", 0, 0, '?'},
         {0, 0, 0, 0}
     };
 
     while ((opt = getopt_long(argc, argv, "?n:", long_options, NULL)) != EOF) {
         switch(opt) {
-            case 'n':
-                NumThreads = atoi(optarg);
+            case 'x':
+                NumThreads_x = atoi(optarg);
+                break;
+            case 'y':
+                NumThreads_y = atoi(optarg);
                 break;
             case '?':
             default:
@@ -52,7 +58,7 @@ int main(int argc, char** argv) {
 
     matrixMultiplyCuda(rowsA, colsA, colsB, 
                         host_A.data(), host_B.data(), host_C.data(), 
-                        NumThreads);
+                        NumThreads_x, NumThreads_y);
 
     bool success = true;
 
