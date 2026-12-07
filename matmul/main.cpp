@@ -49,7 +49,7 @@ int main(int argc, char** argv) {
             case 'y':
                 NumThreads_y = atoi(optarg);
                 break;
-            case 'tiled':
+            case 't':
                 isTiled = 1;
                 break;
             case '?':

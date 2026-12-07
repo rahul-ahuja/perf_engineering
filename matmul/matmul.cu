@@ -243,7 +243,7 @@ void printCudaInfo() {
 
         printf("Registers per SM: %d\n", deviceProps.regsPerMultiprocessor);
 
-        printf("Shared memory per SM: %.2f kB\n", deviceProps.sharedMemPerBlock / 1024.0); ")
+        printf("Shared memory per SM: %.2f kB\n", deviceProps.sharedMemPerBlock / 1024.0);
 
         printf("Global memory: %.2f MB\n", deviceProps.totalGlobalMem / (1024.0 * 1024.0));
     }
