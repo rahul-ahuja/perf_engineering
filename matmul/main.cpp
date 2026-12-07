@@ -8,7 +8,10 @@
 
 void matrixMultiplyCuda(const int rowsA, const int colsA, const int colsB, 
                     const float* host_A, const float* host_B, float* host_C,
-                    int NumThreads_x, int NumThreads_y);
+                    int NumThreads_x, int NumThreads_y, int iterations);
+
+void tileMatrixMultiply(const int rowsA, const int colsA, const int colsB, 
+                        const float* host_A, const float* host_B, float* host_C, int iterations);
 void printCudaInfo();
 
 void usage(const char* progname) {
@@ -24,13 +27,17 @@ int main(int argc, char** argv) {
     int matrixSize = 1024;
     int NumThreads_x = 32;
     int NumThreads_y = 32;
+    int iterations = 10;
+    int isTiled = 0;
+
     const int rowsA = matrixSize, colsA = matrixSize, colsB = matrixSize;
 
     // parse command line options
     int opt;
     static struct option long_options[] = {
-        {"blocksize_x", 1, 0, 'x'},
-        {"blocksize_y", 1, 0, 'y'},
+        {"blocksize_x", NumThreads_x, 0, 'x'},
+        {"blocksize_y", NumThreads_y, 0, 'y'},
+        {"isTiled", 1, 0, 'tiled'},
         {"help", 0, 0, '?'},
         {0, 0, 0, 0}
     };
@@ -42,6 +49,9 @@ int main(int argc, char** argv) {
                 break;
             case 'y':
                 NumThreads_y = atoi(optarg);
+                break;
+            case 'tiled':
+                isTiled = atoi(optarg);
                 break;
             case '?':
             default:
@@ -56,9 +66,16 @@ int main(int argc, char** argv) {
 
     printCudaInfo();
 
-    matrixMultiplyCuda(rowsA, colsA, colsB, 
+    if (!isTiled) {
+        matrixMultiplyCuda(rowsA, colsA, colsB, 
                         host_A.data(), host_B.data(), host_C.data(), 
-                        NumThreads_x, NumThreads_y);
+                        NumThreads_x, NumThreads_y, iterations);
+    }
+
+    else {
+        tileMatrixMultiply(rowsA, colsA, colsB, 
+                            host_A.data(), host_B.data(), host_C.data(), iterations);
+    }
 
     bool success = true;
 
