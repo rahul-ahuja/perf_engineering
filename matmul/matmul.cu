@@ -196,9 +196,9 @@ void tileMatrixMultiply(const int rowsA, const int colsA, const int colsB,
     }, iterations);
 
     double flops = 2.0 * rowsA * colsA * colsB;
-    double gflops = flops / (averageKernelDuration * 1e9);
+    double gflops = flops / (averageKernelDuration * 1e6);
 
-    printf("Average Kernel Duration: %.6f ms\n", averageKernelDuration * 1000.0);
+    printf("Average Kernel Duration: %.6f ms\n", averageKernelDuration);
 
     printf("Average Performance: %.3f GFLOPS\n", gflops);
 
