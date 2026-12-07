@@ -35,13 +35,12 @@ int main(int argc, char** argv) {
     // parse command line options
     int opt;
     static struct option long_options[] = {
-        {"blocksize_x", NumThreads_x, 0, 'x'},
-        {"blocksize_y", NumThreads_y, 0, 'y'},
-        {"isTiled", 1, 0, 'tiled'},
-        {"help", 0, 0, '?'},
+        {"blocksize_x", required_argument, 0, 'x'},
+        {"blocksize_y", required_argument, 0, 'y'},
+        {"tiled", no_argument, 0, 't'},
+        {"help", no_argument, 0, '?'},
         {0, 0, 0, 0}
     };
-
     while ((opt = getopt_long(argc, argv, "?x:y:", long_options, NULL)) != EOF) {
         switch(opt) {
             case 'x':
@@ -51,7 +50,7 @@ int main(int argc, char** argv) {
                 NumThreads_y = atoi(optarg);
                 break;
             case 'tiled':
-                isTiled = atoi(optarg);
+                isTiled = 1;
                 break;
             case '?':
             default:

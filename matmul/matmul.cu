@@ -5,8 +5,6 @@
 #include <vector>
 #include <cmath>
 
-#include "CycleTimer.h"
-
 #define TILE_WIDTH 32
 
 // Check CUDA function calls for errors
@@ -88,7 +86,7 @@ __global__ void tiledMatrixMultiply_kernel(const float* A, const float* B, float
 
         __syncthreads();
         for (int k = 0; k < TILE_WIDTH; ++k) {
-            sum += sA[ty][k] + sB[k][tx];
+            sum += sA[ty][k] * sB[k][tx];
         }
         __syncthreads();
     }
@@ -142,9 +140,9 @@ void matrixMultiplyCuda(const int rowsA, const int colsA, const int colsB,
     }, iterations);
 
     double flops = 2.0 * rowsA * colsA * colsB;
-    double gflops = flops / (averageKernelDuration * 1e9);
+    double gflops = flops / (averageKernelDuration * 1e6);
 
-    printf("Average Kernel Duration: %.6f ms\n", averageKernelDuration * 1000.0);
+    printf("Average Kernel Duration: %.6f ms\n", averageKernelDuration);
 
     printf("Average Performance: %.3f GFLOPS\n", gflops);
 
