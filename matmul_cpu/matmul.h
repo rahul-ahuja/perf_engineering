@@ -8,7 +8,7 @@ struct matrix {
 
 void matrix_multiply_run(const matrix* A, const matrix* B, matrix* C);
 
-matrix* make_matrix(const int rows, const int cols);
+matrix* make_matrix(const int rows, const int cols, unsigned int value);
 
 void free_matrix(matrix* mat);
 

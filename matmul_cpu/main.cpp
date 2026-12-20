@@ -5,6 +5,7 @@
 #include "matmul.h"
 
 int main(int argc, char** argv) {
+
     using clock = std::chrono::steady_clock;
 
     const int kMatrixSize = 2000;
@@ -23,10 +24,11 @@ int main(int argc, char** argv) {
                 continue;
         }
     }
-    
-    matrix* A = make_matrix(kMatrixSize, kMatrixSize);
-    matrix* B = make_matrix(kMatrixSize, kMatrixSize);
-    matrix* C = make_matrix(kMatrixSize, kMatrixSize);
+
+    unsigned int randomSeed = 1;
+    matrix* A = make_matrix(kMatrixSize, kMatrixSize, rand_r(&randomSeed) % 10);
+    matrix* B = make_matrix(kMatrixSize, kMatrixSize, rand_r(&randomSeed) % 10);
+    matrix* C = make_matrix(kMatrixSize, kMatrixSize, rand_r(&randomSeed) % 10);
     
     if (should_print) {
         std::cout << "Matrix A: \n";

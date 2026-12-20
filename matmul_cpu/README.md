@@ -1,6 +1,7 @@
 ### Instructions to perform matrix multiplication
 
 `make clean` // remove object files from the build
+
 `make`
 
 
@@ -46,3 +47,21 @@ In this matrix multiplication code, matrices are laid out in memory in row-major
 ![Loop ikj](images/slide2.png)
 
 
+
+### Best Practices for Debugging
+
+While running the program, if a segmentation fault, bus error, or assertion
+failures are encountered, the debugging tool GDB or setting breakpoint can be used.
+We can build the program in a Debug mode by following command which compiles without any optimizations;
+
+`make DEBUG=1`
+
+Once we have created a debug build, we can start a debugging session by following; to run assertion statements in the debug mode
+
+`gdb --args ./main`
+`(gdb) r`
+`(gdb) bt`
+
+Valgrind is memory checker tool; there can be initialized variables which are unused or avoid memory leaks.
+
+`valgrind --leak-check=full ./main -p`
